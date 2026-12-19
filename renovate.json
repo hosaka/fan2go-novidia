@@ -1,0 +1,31 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "enabledManagers": [
+    "dockerfile",
+    "github-actions",
+    "custom.regex"
+  ],
+  "dependencyDashboard": true,
+  "minimumReleaseAge": "3 days",
+  "prHourlyLimit": 0,
+  "semanticCommits": "disabled",
+  "commitMessageTopic": "{{{depName}}}",
+  "commitMessageExtra": "to {{{newValue}}}",
+  "assignees": [
+    "hosaka"
+  ],
+  "customManagers": [
+    {
+      "customType": "regex",
+      "description": "fan2go release tag and its commit, built from source",
+      "managerFilePatterns": [
+        "/^Containerfile$/"
+      ],
+      "matchStrings": [
+        "ARG FAN2GO_VERSION=(?<currentValue>\\S+)\\s+ARG FAN2GO_COMMIT=(?<currentDigest>[0-9a-f]{40})"
+      ],
+      "depNameTemplate": "markusressel/fan2go",
+      "datasourceTemplate": "github-tags"
+    }
+  ]
+}

@@ -1,0 +1,52 @@
+name: Build
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - Containerfile
+      - .github/workflows/build.yml
+  workflow_dispatch:
+
+jobs:
+  build:
+    name: Build
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      packages: write
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Tag with the fan2go version and run number
+        id: tag
+        run: |
+          fan2go=$(sed -n 's|^ARG FAN2GO_VERSION=\([0-9.]*\)$|\1|p' Containerfile)
+          test -n "$fan2go"
+          {
+            echo "image=ghcr.io/${GITHUB_REPOSITORY,,}"
+            echo "fan2go=$fan2go"
+            echo "tag=$fan2go-$GITHUB_RUN_NUMBER"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Build
+        run: |
+          docker build \
+            --file Containerfile \
+            --label org.opencontainers.image.source=https://github.com/${{ github.repository }} \
+            --tag ${{ steps.tag.outputs.image }}:${{ steps.tag.outputs.tag }} \
+            --tag ${{ steps.tag.outputs.image }}:latest \
+            .
+
+      - name: Check the fan2go version
+        run: grep -qx "${{ steps.tag.outputs.fan2go }}" <<< "$(docker run --rm ${{ steps.tag.outputs.image }}:${{ steps.tag.outputs.tag }} --no-style version)"
+
+      - name: Push
+        if: github.ref_name == 'main'
+        env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          echo "$TOKEN" | docker login ghcr.io --username ${{ github.actor }} --password-stdin
+          docker push --all-tags ${{ steps.tag.outputs.image }}
